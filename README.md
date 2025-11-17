@@ -20,7 +20,7 @@
 ### From GitHub
 
 ```bash
-git clone https://github.com/yourusername/ecto.git
+git clone https://github.com/mohameddaali/ecto.git
 cd ecto/src
 chmod +x ecto
 sudo mv ecto /usr/local/bin/
