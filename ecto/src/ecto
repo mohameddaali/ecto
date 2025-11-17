@@ -1,0 +1,85 @@
+#!/bin/bash
+
+GREEN="\033[0;32m"
+RED="\033[0;31m"
+YELLOW="\033[1;33m"
+NC="\033[0m"
+
+usage() {
+    echo -e "         ⠀⠀⠄⠀⠀⠂⠀⠀⠀⡀⠀⠀"
+    echo -e "         ⠁⠀⠀⣠⣶⣿⣷⣶⣄⠀⠀⠁"
+    echo -e "         ⠈⠀⢰⡿⠛⢿⡿⠻⣿⡆⠀⡀"
+    echo -e "         ⠀⠠⣾⡇⠀⢸⡇⠀⢸⣧⠀⠀"
+    echo -e "         ⠀⠀⣿⣷⣤⣿⣷⣤⣿⣿⠀⠀"
+    echo -e "         ⠠⠀⣿⣿⣿⣿⣿⣿⣿⣿⠀⡀"
+    echo -e "         ⠄⡀⠙⠟⢿⣿⡿⠿⠿⠋⠀⠀"
+    echo -e "${YELLOW}ecto - Metadata Cleaner${NC}"
+    echo -e "Usage: ecto [options] <file|folder>"
+    echo -e "Options:"
+    echo -e "  -r        Recursively clear metadata in folders"
+    echo -e "  -b        Backup original files before clearing metadata"
+    echo -e "  -d        Dry-run mode"
+    echo -e "  -h, help  Show this help message"
+    echo -e "\nExamples:"
+    echo -e "  ./ecto image.jpg"
+    echo -e "  ./ecto -r folder/"
+    echo -e "  ./ecto -d -b folder/"
+    exit 0
+}
+
+RECURSIVE=0
+BACKUP=0
+DRYRUN=0
+
+if [ "$1" == "help" ]; then
+    usage
+fi
+
+while getopts "rbdh" opt; do
+    case $opt in
+        r) RECURSIVE=1 ;;
+        b) BACKUP=1 ;;
+        d) DRYRUN=1 ;;
+        h) usage ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND -1))
+
+TARGET="$1"
+[ -z "$TARGET" ] && usage
+
+command -v exiftool >/dev/null 2>&1 || { echo -e "${RED}Error:${NC} exiftool not found"; exit 1; }
+
+process_file() {
+    local file="$1"
+    if [ $DRYRUN -eq 1 ]; then
+        echo -e "${YELLOW}Would clear metadata:${NC} $file"
+    else
+        args=()
+        [ $BACKUP -eq 0 ] && args+=("-overwrite_original")
+        exiftool -all= "${args[@]}" "$file" >/dev/null 2>&1
+        if [ $? -eq 0 ]; then
+            echo -e "${GREEN}Cleared metadata:${NC} $file"
+        else
+            echo -e "${RED}Failed:${NC} $file"
+        fi
+    fi
+}
+
+if [ -f "$TARGET" ]; then
+    process_file "$TARGET"
+elif [ -d "$TARGET" ]; then
+    if [ $RECURSIVE -eq 1 ]; then
+        find "$TARGET" -type f | while read f; do
+            process_file "$f"
+        done
+    else
+        for f in "$TARGET"/*; do
+            [ -f "$f" ] && process_file "$f"
+        done
+    fi
+else
+    echo -e "${RED}Error:${NC} $TARGET is not a valid file or directory"
+    exit 1
+fi
